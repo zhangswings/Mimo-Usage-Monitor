@@ -44,13 +44,18 @@ cd Mimo-Usage-Monitor
 
 ### 2. 配置 Cookies
 
-在项目根目录创建 `.mimo_cookies` 文件，放入浏览器中从 `platform.xiaomimimo.com` 复制的 Cookie（单行，分号分隔）：
+`.mimo_cookies` 文件包含你的登录凭证，已被 `.gitignore` 排除，**不会随代码上传到 Git**。首次运行任一工具时，会自动在项目根目录生成模板文件，按提示填入即可：
+
+1. 浏览器打开 [https://platform.xiaomimimo.com](https://platform.xiaomimimo.com) 并登录
+2. 打开 DevTools（F12）→ Application → Cookies
+3. 复制所有 Cookie，粘贴到项目根目录的 `.mimo_cookies` 文件中（单行，分号分隔）
 
 ```bash
-echo 'serviceToken=xxx; userId=xxx; ...' > .mimo_cookies
+# 或手动创建
+echo 'serviceToken=xxx; userId=xxx; api-platform_serviceToken=xxx; ...' > .mimo_cookies
 ```
 
-> Cookie 过期后需重新获取并更新该文件。
+> ⚠️ Cookie 过期后需重新获取并更新该文件。
 
 ### 3. CLI 使用
 

@@ -22,12 +22,26 @@ while [[ $# -gt 0 ]]; do
 done
 
 if [[ ! -f "$COOKIE_FILE" ]]; then
-  echo "Error: Cookie file not found: $COOKIE_FILE"
-  echo "Create it with your browser cookies (single line, semicolon-separated)."
+  cat > "$COOKIE_FILE" << 'TMPL'
+# 请将此行替换为你的浏览器 Cookie（从 platform.xiaomimimo.com 获取）
+# 格式: serviceToken=xxx; userId=xxx; api-platform_serviceToken=xxx; ...
+TMPL
+  echo "Cookie file not found, created template: $COOKIE_FILE"
+  echo "Please edit this file and paste your browser cookies (single line, semicolon-separated)."
+  echo "Steps:"
+  echo "  1. Open https://platform.xiaomimimo.com in your browser"
+  echo "  2. Log in to your account"
+  echo "  3. Open DevTools (F12) → Application → Cookies"
+  echo "  4. Copy all cookies and paste into the file above"
   exit 1
 fi
 
 COOKIES="$(cat "$COOKIE_FILE")"
+if [[ "$COOKIES" == \#* ]]; then
+  echo "Cookie file is still a template: $COOKIE_FILE"
+  echo "Please edit this file and paste your browser cookies."
+  exit 1
+fi
 
 RESPONSE=$(curl -s -w '\n__HTTP_STATUS__%{http_code}' "$API_URL" \
   -H 'accept: */*' \

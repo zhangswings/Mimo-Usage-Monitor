@@ -53,8 +53,16 @@ class Handler(SimpleHTTPRequestHandler):
 
     def _load_cookies(self):
         try:
-            return COOKIE_FILE.read_text().strip()
+            content = COOKIE_FILE.read_text().strip()
+            if content.startswith("#"):
+                return None
+            return content
         except FileNotFoundError:
+            template = (
+                "# 请将此行替换为你的浏览器 Cookie（从 platform.xiaomimimo.com 获取）\n"
+                "# 格式: serviceToken=xxx; userId=xxx; api-platform_serviceToken=xxx; ...\n"
+            )
+            COOKIE_FILE.write_text(template)
             return None
 
     def _proxy_get(self, url):

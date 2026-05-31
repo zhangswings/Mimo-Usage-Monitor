@@ -25,10 +25,25 @@ RST = "\033[0m"
 
 def load_cookies(path: Path) -> str:
     if not path.exists():
-        print(f"Error: Cookie file not found: {path}")
-        print("Create it with your browser cookies (single line, semicolon-separated).")
+        template = (
+            "# 请将此行替换为你的浏览器 Cookie（从 platform.xiaomimimo.com 获取）\n"
+            "# 格式: serviceToken=xxx; userId=xxx; api-platform_serviceToken=xxx; ...\n"
+        )
+        path.write_text(template)
+        print(f"Cookie file not found, created template: {path}")
+        print("Please edit this file and paste your browser cookies (single line, semicolon-separated).")
+        print("Steps:")
+        print("  1. Open https://platform.xiaomimimo.com in your browser")
+        print("  2. Log in to your account")
+        print("  3. Open DevTools (F12) → Application → Cookies")
+        print("  4. Copy all cookies and paste into the file above")
         sys.exit(1)
-    return path.read_text().strip()
+    content = path.read_text().strip()
+    if content.startswith("#"):
+        print(f"Cookie file is still a template: {path}")
+        print("Please edit this file and paste your browser cookies.")
+        sys.exit(1)
+    return content
 
 
 def fetch_usage(cookies: str) -> dict:
