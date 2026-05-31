@@ -133,9 +133,11 @@ Mimo-Usage-Monitor/
 
 如果这个项目对你有帮助，欢迎请作者喝杯咖啡 ☕
 
-![赞赏码](./screenshots/donate.png)
+<p align="center">
+  <img src="./screenshots/donate.png" width="260" alt="赞赏码">
+</p>
 
-<sub>微信扫一扫 · 谢谢你的支持 ❤️</sub>
+<p align="center"><sub>微信扫一扫 · 谢谢你的支持 ❤️</sub></p>
 
 ## 许可证
 
