@@ -127,7 +127,7 @@ Mimo-Usage-Monitor/
 
 ## 数据来源
 
-所有数据来自**小米 MIMO 平台**（platform.xiaomimimo.com），通过浏览器 Cookie 认证访问。
+所有数据来自**小米 MIMO 平台**（[platform.xiaomimimo.com](https://platform.xiaomimimo.com/console/plan-manage)），通过浏览器 Cookie 认证访问。
 
 ## 支持一下
 
