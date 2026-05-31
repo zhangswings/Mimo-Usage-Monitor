@@ -1,0 +1,416 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>MIMO Token Usage</title>
+<style>
+  :root {
+    --bg: #0c0f1a;
+    --card: #141829;
+    --card-border: #1e2340;
+    --text: #e4e6f0;
+    --text-dim: #6b7194;
+    --accent: #6366f1;
+    --green: #22c55e;
+    --yellow: #eab308;
+    --red: #ef4444;
+    --ring-track: #1e2340;
+    --radius: 14px;
+  }
+  * { margin:0; padding:0; box-sizing:border-box; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", Roboto, sans-serif;
+    background: var(--bg); color: var(--text);
+    min-height: 100vh; padding: 36px 20px 60px;
+    display: flex; flex-direction: column; align-items: center;
+  }
+  .header { text-align:center; margin-bottom:32px; }
+  .header h1 { font-size:26px; font-weight:700; letter-spacing:-0.5px; margin-bottom:4px; }
+  .header p  { color:var(--text-dim); font-size:13px; }
+
+  .controls { display:flex; align-items:center; gap:14px; margin-bottom:28px; }
+  .controls button {
+    background:var(--card); border:1px solid var(--card-border); color:var(--text);
+    padding:7px 16px; border-radius:8px; font-size:13px; cursor:pointer;
+    transition:all .2s; display:flex; align-items:center; gap:5px;
+  }
+  .controls button:hover { border-color:var(--accent); }
+  .controls button:active { transform:scale(.97); }
+  .controls label { color:var(--text-dim); font-size:13px; display:flex; align-items:center; gap:5px; }
+  .controls input[type=checkbox] { accent-color:var(--accent); }
+
+  /* ---- Gauge Cards ---- */
+  .cards { display:grid; grid-template-columns:repeat(auto-fit,minmax(300px,1fr)); gap:20px; max-width:720px; width:100%; }
+  .card {
+    background:var(--card); border:1px solid var(--card-border); border-radius:var(--radius);
+    padding:28px; display:flex; flex-direction:column; align-items:center; gap:16px;
+    transition:border-color .3s;
+  }
+  .card:hover { border-color:#2a3060; }
+  .card-title { font-size:13px; font-weight:600; text-transform:uppercase; letter-spacing:1px; color:var(--text-dim); }
+  .ring-wrap { position:relative; width:160px; height:160px; }
+  .ring-wrap svg { transform:rotate(-90deg); width:100%; height:100%; }
+  .ring-track { fill:none; stroke:var(--ring-track); stroke-width:10; }
+  .ring-fill  { fill:none; stroke-width:10; stroke-linecap:round; transition:stroke-dashoffset .9s ease, stroke .4s; }
+  .ring-label { position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center; }
+  .ring-pct   { font-size:36px; font-weight:700; letter-spacing:-1.2px; line-height:1; }
+  .ring-sub   { font-size:12px; color:var(--text-dim); margin-top:5px; }
+  .detail-row { width:100%; display:flex; justify-content:space-between; padding:8px 0; border-top:1px solid var(--card-border); font-size:13px; }
+  .detail-row .label { color:var(--text-dim); }
+  .detail-row .value { font-weight:600; font-variant-numeric:tabular-nums; }
+
+  /* ---- Bar ---- */
+  .bar-section { max-width:720px; width:100%; margin-top:20px; }
+  .bar-track { width:100%; height:6px; background:var(--ring-track); border-radius:3px; overflow:hidden; }
+  .bar-fill  { height:100%; border-radius:3px; transition:width .9s ease, background .4s; }
+  .bar-labels { display:flex; justify-content:space-between; font-size:12px; color:var(--text-dim); margin-top:5px; }
+
+  /* ---- Chart ---- */
+  .chart-section { max-width:720px; width:100%; margin-top:20px; }
+  .chart-section .card { padding:24px 24px 16px; }
+  .chart-canvas-wrap { width:100%; position:relative; }
+  .chart-canvas-wrap canvas { width:100%; height:220px; display:block; }
+
+  /* ---- Table ---- */
+  .table-section { max-width:720px; width:100%; margin-top:20px; }
+  .table-section .card { padding:24px; align-items:stretch; }
+  .log-table { width:100%; border-collapse:collapse; font-size:13px; }
+  .log-table th { text-align:left; color:var(--text-dim); font-weight:500; padding:8px 10px; border-bottom:1px solid var(--card-border); white-space:nowrap; }
+  .log-table td { padding:8px 10px; border-bottom:1px solid rgba(30,35,64,.5); font-variant-numeric:tabular-nums; white-space:nowrap; }
+  .log-table tr:last-child td { border-bottom:none; }
+  .log-table .mono { font-family:"SF Mono",Menlo,monospace; font-size:12px; color:#a5b4fc; }
+  .log-table .dim { color:var(--text-dim); }
+  .log-table .tag {
+    display:inline-block; padding:2px 8px; border-radius:4px; font-size:11px; font-weight:600;
+  }
+  .tag-model { background:rgba(99,102,241,.15); color:#a5b4fc; }
+
+  /* ---- Alert / Status ---- */
+  .alert {
+    max-width:720px; width:100%;
+    background:rgba(239,68,68,.1); border:1px solid rgba(239,68,68,.3); border-radius:10px;
+    padding:12px 18px; margin-top:20px; font-size:13px; color:#fca5a5; display:none;
+  }
+  .alert.show { display:block; }
+  .status { margin-top:20px; font-size:12px; color:var(--text-dim); text-align:center; }
+
+  .loading .ring-fill { opacity:.3; }
+  .loading .ring-pct  { opacity:.3; }
+
+  .error-overlay {
+    position:fixed; inset:0; background:rgba(12,15,26,.85);
+    display:none; align-items:center; justify-content:center; z-index:100;
+  }
+  .error-overlay.show { display:flex; }
+  .error-box {
+    background:var(--card); border:1px solid var(--card-border); border-radius:var(--radius);
+    padding:28px; max-width:380px; text-align:center;
+  }
+  .error-box h2 { margin-bottom:10px; font-size:17px; }
+  .error-box p  { color:var(--text-dim); font-size:13px; margin-bottom:18px; }
+  .error-box button {
+    background:var(--accent); color:#fff; border:none;
+    padding:9px 22px; border-radius:8px; cursor:pointer; font-size:13px;
+  }
+
+  @media(max-width:480px){
+    body{padding:20px 10px 40px;}
+    .ring-wrap{width:130px;height:130px;}
+    .ring-pct{font-size:28px;}
+    .cards{grid-template-columns:1fr;}
+    .log-table{font-size:12px;}
+    .log-table th,.log-table td{padding:6px 6px;}
+  }
+</style>
+</head>
+<body>
+
+<div class="header">
+  <h1>Xiaomi MIMO</h1>
+  <p>Token Usage Monitor</p>
+</div>
+
+<div class="controls">
+  <button id="refreshBtn">&#x21bb; Refresh</button>
+  <label><input type="checkbox" id="autoToggle" checked> Auto 30s</label>
+</div>
+
+<!-- Gauge Cards -->
+<div class="cards">
+  <div class="card">
+    <div class="card-title">Monthly Usage</div>
+    <div class="ring-wrap loading" id="ring-monthly">
+      <svg viewBox="0 0 200 200"><circle class="ring-track" cx="100" cy="100" r="85"/><circle class="ring-fill" id="fill-monthly" cx="100" cy="100" r="85" stroke-dasharray="534.07" stroke-dashoffset="534.07"/></svg>
+      <div class="ring-label"><div class="ring-pct" id="pct-monthly">--</div><div class="ring-sub" id="sub-monthly">loading...</div></div>
+    </div>
+    <div class="detail-row"><span class="label">Used</span><span class="value" id="used-monthly">--</span></div>
+    <div class="detail-row"><span class="label">Limit</span><span class="value" id="limit-monthly">--</span></div>
+  </div>
+  <div class="card">
+    <div class="card-title">Plan Total</div>
+    <div class="ring-wrap loading" id="ring-plan">
+      <svg viewBox="0 0 200 200"><circle class="ring-track" cx="100" cy="100" r="85"/><circle class="ring-fill" id="fill-plan" cx="100" cy="100" r="85" stroke-dasharray="534.07" stroke-dashoffset="534.07"/></svg>
+      <div class="ring-label"><div class="ring-pct" id="pct-plan">--</div><div class="ring-sub" id="sub-plan">loading...</div></div>
+    </div>
+    <div class="detail-row"><span class="label">Used</span><span class="value" id="used-plan">--</span></div>
+    <div class="detail-row"><span class="label">Limit</span><span class="value" id="limit-plan">--</span></div>
+  </div>
+</div>
+
+<!-- Remaining Bar -->
+<div class="bar-section">
+  <div class="card" style="padding:20px 24px;">
+    <div class="card-title" style="margin-bottom:12px;">Remaining Capacity</div>
+    <div class="bar-track"><div class="bar-fill" id="bar-fill" style="width:0%"></div></div>
+    <div class="bar-labels"><span id="bar-used">--</span><span id="bar-remain">--</span></div>
+  </div>
+</div>
+
+<!-- Daily Usage Chart -->
+<div class="chart-section">
+  <div class="card">
+    <div class="card-title" style="margin-bottom:14px;">Daily Token Usage (This Month)</div>
+    <div class="chart-canvas-wrap"><canvas id="dailyChart" height="220"></canvas></div>
+  </div>
+</div>
+
+<!-- Latest 10 Logs -->
+<div class="table-section">
+  <div class="card">
+    <div class="card-title" style="margin-bottom:14px;">Latest 10 Queries</div>
+    <div style="overflow-x:auto;">
+      <table class="log-table">
+        <thead><tr><th>#</th><th>Time</th><th>Model</th><th>Tokens</th></tr></thead>
+        <tbody id="logBody"><tr><td colspan="4" class="dim">loading...</td></tr></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<div class="alert" id="alert"></div>
+<div class="status" id="status"></div>
+
+<div class="error-overlay" id="errorOverlay">
+  <div class="error-box">
+    <h2>Connection Failed</h2>
+    <p id="errorMsg">Unable to fetch usage data.</p>
+    <button onclick="fetchUsage()">Retry</button>
+  </div>
+</div>
+
+<script>
+const CIRC = 2 * Math.PI * 85;
+let autoTimer = null;
+const THRESHOLD = 80;
+
+/* ---- Helpers ---- */
+function colorFor(pct) {
+  if (pct >= THRESHOLD) return 'var(--red)';
+  if (pct >= THRESHOLD - 20) return 'var(--yellow)';
+  return 'var(--green)';
+}
+function fmtTokens(n) {
+  if (n >= 1e9) return (n/1e9).toFixed(2) + 'B';
+  if (n >= 1e6) return (n/1e6).toFixed(2) + 'M';
+  if (n >= 1e3) return (n/1e3).toFixed(1) + 'K';
+  return String(n);
+}
+function fmtTime(iso) {
+  if (!iso) return '--';
+  const d = new Date(iso);
+  return d.toLocaleString('zh-CN', {month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hour12:false});
+}
+
+/* ---- Ring ---- */
+function setRing(fillId, pctId, subId, wrapId, pct, used, limit) {
+  const c = colorFor(pct*100);
+  document.getElementById(fillId).style.strokeDashoffset = CIRC*(1-pct);
+  document.getElementById(fillId).style.stroke = c;
+  const pctEl = document.getElementById(pctId);
+  pctEl.textContent = (pct*100).toFixed(1)+'%';
+  pctEl.style.color = c;
+  document.getElementById(subId).textContent = fmtTokens(used)+' / '+fmtTokens(limit);
+  document.getElementById(wrapId).classList.remove('loading');
+}
+
+/* ---- Usage ---- */
+async function fetchUsage() {
+  try {
+    const r = await fetch('/api/usage');
+    if (!r.ok) throw new Error('HTTP '+r.status);
+    const j = await r.json();
+    if (j.code !== 0) throw new Error(j.message||'API error');
+    const d = j.data;
+    const m = d.monthUsage;
+    const p = d.usage;
+    const pi = p.items.find(i=>i.name==='plan_total_token')||p.items[0];
+
+    setRing('fill-monthly','pct-monthly','sub-monthly','ring-monthly', m.percent, m.items[0].used, m.items[0].limit);
+    setRing('fill-plan','pct-plan','sub-plan','ring-plan', p.percent, pi.used, pi.limit);
+
+    document.getElementById('used-monthly').textContent = fmtTokens(m.items[0].used);
+    document.getElementById('limit-monthly').textContent = fmtTokens(m.items[0].limit);
+    document.getElementById('used-plan').textContent = fmtTokens(pi.used);
+    document.getElementById('limit-plan').textContent = fmtTokens(pi.limit);
+
+    const bp = pi.used/pi.limit*100;
+    document.getElementById('bar-fill').style.width = bp.toFixed(1)+'%';
+    document.getElementById('bar-fill').style.background = colorFor(bp);
+    document.getElementById('bar-used').textContent = 'Used: '+fmtTokens(pi.used);
+    document.getElementById('bar-remain').textContent = 'Remaining: '+fmtTokens(pi.limit-pi.used);
+
+    const alertEl = document.getElementById('alert');
+    if (m.percent*100 >= THRESHOLD) {
+      alertEl.textContent = `\u26a0 Monthly usage ${( m.percent*100).toFixed(1)}% exceeds ${THRESHOLD}% threshold.`;
+      alertEl.classList.add('show');
+    } else { alertEl.classList.remove('show'); }
+
+    document.getElementById('errorOverlay').classList.remove('show');
+  } catch(e) {
+    document.getElementById('errorMsg').textContent = e.message;
+    document.getElementById('errorOverlay').classList.add('show');
+  }
+}
+
+/* ---- List (logs + chart) ---- */
+async function fetchList() {
+  const now = new Date();
+  const year = now.getFullYear();
+  const month = now.getMonth()+1;
+  try {
+    const r = await fetch('/api/usage/list', {
+      method:'POST',
+      headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({year, month})
+    });
+    if (!r.ok) throw new Error('HTTP '+r.status);
+    const j = await r.json();
+    if (j.code !== 0) throw new Error(j.message||'list API error');
+    const list = Array.isArray(j.data) ? j.data : [];
+    renderLogs(list.slice(0,10));
+    renderChart(aggregateByDay(list, year, month));
+  } catch(e) {
+    document.getElementById('logBody').innerHTML = `<tr><td colspan="4" class="dim">${e.message}</td></tr>`;
+  }
+}
+
+function renderLogs(items) {
+  const body = document.getElementById('logBody');
+  if (!items.length) { body.innerHTML='<tr><td colspan="4" class="dim">No records</td></tr>'; return; }
+  body.innerHTML = items.map((it, i) => {
+    const model = it.model || it.modelName || '--';
+    const tokens = it.totalToken != null && it.totalToken
+      ? it.totalToken
+      : it.totalToken || 0;
+    return `<tr>
+      <td class="dim">${i+1}</td>
+      <td>${it.date || '--'}</td>
+      <td><span class="tag tag-model">${esc(model)}</span></td>
+      <td>${fmtTokens(tokens)}</td>
+    </tr>`;
+  }).join('');
+}
+
+function esc(s) { const d=document.createElement('div'); d.textContent=s; return d.innerHTML; }
+
+/* ---- Chart (SVG-based, no deps) ---- */
+function aggregateByDay(list, year, month) {
+  const days = new Date(year, month, 0).getDate();
+  const arr = new Array(days).fill(0);
+  for (const it of list) {
+    const t = it.inputToken != null && it.outputToken != null
+      ? it.totalToken
+      : it.totalToken || 0;
+    const dp = it.date ? it.date.split("-") : null; const d = dp ? new Date(+dp[0], +dp[1]-1, +dp[2]) : null;
+    if (d && d.getFullYear()===year && d.getMonth()+1===month) {
+      arr[d.getDate()-1] += t;
+    }
+  }
+  return arr;
+}
+
+function renderChart(data) {
+  const canvas = document.getElementById('dailyChart');
+  const dpr = window.devicePixelRatio || 1;
+  const rect = canvas.getBoundingClientRect();
+  canvas.width = rect.width * dpr;
+  canvas.height = rect.height * dpr;
+  const ctx = canvas.getContext('2d');
+  ctx.scale(dpr, dpr);
+  const W = rect.width, H = rect.height;
+
+  const pad = {top:20, right:16, bottom:32, left:56};
+  const cw = W-pad.left-pad.right, ch = H-pad.top-pad.bottom;
+  const maxVal = Math.max(...data, 1);
+
+  ctx.clearRect(0,0,W,H);
+
+  /* grid lines */
+  ctx.strokeStyle = 'rgba(30,35,64,.8)';
+  ctx.lineWidth = 1;
+  ctx.font = '11px -apple-system,sans-serif';
+  ctx.fillStyle = '#6b7194';
+  ctx.textAlign = 'right';
+  const gridLines = 4;
+  for (let i=0;i<=gridLines;i++) {
+    const y = pad.top + ch - (ch*i/gridLines);
+    ctx.beginPath(); ctx.moveTo(pad.left,y); ctx.lineTo(W-pad.right,y); ctx.stroke();
+    ctx.fillText(fmtTokens(Math.round(maxVal*i/gridLines)), pad.left-8, y+4);
+  }
+
+  /* x labels */
+  ctx.textAlign = 'center';
+  const step = Math.max(1, Math.floor(data.length/10));
+  for (let i=0;i<data.length;i+=step) {
+    const x = pad.left + (i/(data.length-1))*cw;
+    ctx.fillText((i+1)+'日', x, H-pad.bottom+18);
+  }
+
+  /* line + area */
+  ctx.beginPath();
+  for (let i=0;i<data.length;i++) {
+    const x = pad.left + (i/(data.length-1))*cw;
+    const y = pad.top + ch - (data[i]/maxVal)*ch;
+    i===0 ? ctx.moveTo(x,y) : ctx.lineTo(x,y);
+  }
+  ctx.strokeStyle = '#6366f1';
+  ctx.lineWidth = 2.5;
+  ctx.lineJoin = 'round';
+  ctx.stroke();
+
+  /* area fill */
+  const lastX = pad.left + ((data.length-1)/(data.length-1))*cw;
+  ctx.lineTo(lastX, pad.top+ch);
+  ctx.lineTo(pad.left, pad.top+ch);
+  ctx.closePath();
+  const grad = ctx.createLinearGradient(0,pad.top,0,pad.top+ch);
+  grad.addColorStop(0,'rgba(99,102,241,.25)');
+  grad.addColorStop(1,'rgba(99,102,241,.02)');
+  ctx.fillStyle = grad;
+  ctx.fill();
+
+  /* dots */
+  for (let i=0;i<data.length;i++) {
+    const x = pad.left + (i/(data.length-1))*cw;
+    const y = pad.top + ch - (data[i]/maxVal)*ch;
+    ctx.beginPath(); ctx.arc(x,y,3.5,0,Math.PI*2);
+    ctx.fillStyle = '#6366f1'; ctx.fill();
+    ctx.strokeStyle = '#0c0f1a'; ctx.lineWidth = 1.5; ctx.stroke();
+  }
+}
+
+/* ---- Auto refresh ---- */
+function startAuto() { stopAuto(); autoTimer = setInterval(()=>{fetchUsage();fetchList();},30000); }
+function stopAuto() { if(autoTimer){clearInterval(autoTimer);autoTimer=null;} }
+
+document.getElementById('refreshBtn').addEventListener('click',()=>{fetchUsage();fetchList();});
+document.getElementById('autoToggle').addEventListener('change',function(){this.checked?startAuto():stopAuto();});
+
+/* ---- Init ---- */
+fetchUsage();
+fetchList();
+startAuto();
+</script>
+</body>
+</html>
