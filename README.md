@@ -133,8 +133,7 @@ Mimo-Usage-Monitor/
 
 如果这个项目对你有帮助，欢迎请作者喝杯咖啡 ☕
 
-<!-- TODO: 替换为你的微信/支付宝赞赏码图片 -->
-<!-- ![赞赏码](./screenshots/donate.png) -->
+![赞赏码](./screenshots/donate.png)
 
 <sub>微信扫一扫 · 谢谢你的支持 ❤️</sub>
 
